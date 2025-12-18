@@ -1,31 +1,47 @@
 from fastapi import FastAPI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langserve import add_routes
 import uvicorn
-import os
 from dotenv import load_dotenv
+import os
+
 load_dotenv()
 
 app = FastAPI(
-    title = "chatbot for learning",
-    version = '1.0.0',
-    description = "simple chatbot for learning"
+    title="chatbot for learning",
+    version="1.0.0",
+    description="simple chatbot for learning"
 )
 
-add_routes(
-    app,ChatGoogleGenerativeAI(model="gemini-2.5-flash"),
-    path="/googleai"
+# Initialize model
+model = ChatGoogleGenerativeAI(
+    model="gemini-2.5-flash",
+    google_api_key=os.getenv("GOOGLE_API_KEY")
 )
-model =  ChatGoogleGenerativeAI(model="gemini-2.5-flash")
 
-prompt = ChatPromptTemplate.from_template("you are a programming tutor. the user will ask about a {topic} or code. you should answer questions related to that topic and you should not answer questions not related to coding or programming.")
-
-add_routes(
-    app,
-    prompt|model,path="/chatbot"
+# Prompt
+prompt = ChatPromptTemplate.from_template(
+    """
+    You are a programming tutor.
+    The user will ask about a {topic} or code.
+    You should answer questions related to coding or programming only.
+    If the question is not related to programming, politely refuse.
+    """
 )
+
+# Chain
+chain = prompt | model
+
+
+# ✅ Chat endpoint
+@app.post("/chatbot")
+async def chatbot(topic: str):
+    response = chain.invoke({"topic": topic})
+    return {
+        "question": topic,
+        "answer": response.content
+    }
+
 
 if __name__ == "__main__":
-    uvicorn.run(app,host="localhost",port=8000)
-    
+    uvicorn.run(app, host="localhost", port=8000)
