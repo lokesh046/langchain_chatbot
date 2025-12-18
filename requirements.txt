@@ -1,0 +1,4 @@
+langchain_community 
+langserver
+fastapi
+uvicorn
